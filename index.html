@@ -19,16 +19,17 @@
     const a = document.createElement("a");
     a.href = url; a.textContent = "click here";
     m.append(a, ".");
-    // Chrome's "Open Claude?" prompt and the app itself both take focus away.
-    // Close this tab the next time it gets focus back: the hand-off is done by then.
+    const done = () => { m.textContent = "Opened in Claude. You can close this tab."; window.close(); };
+    // The Windows helper (poa-talk://) minimizes this Chrome window, which hides the
+    // page: close the tab then. Chrome's one-time prompt and the app both take focus,
+    // so also close the next time the tab gets focus back.
     let left = false;
+    document.addEventListener("visibilitychange", () => { if (document.hidden) done(); });
     window.addEventListener("blur", () => { left = true; });
-    window.addEventListener("focus", () => {
-      if (!left) return;
-      m.textContent = "Opened in Claude. You can close this tab.";
-      window.close();
-    });
-    location.href = url;
+    window.addEventListener("focus", () => { if (left) done(); });
+    location.href = "poa-talk://chat/" + id;
+    // No helper on this computer: nothing took focus, so open the app directly.
+    setTimeout(() => { if (!left && !document.hidden) location.href = url; }, 1500);
   } else {
     m.textContent = "Nothing to open.";
   }
