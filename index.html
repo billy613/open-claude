@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Opening Claude</title>
+<style>body{margin:48px 24px;font:17px/1.5 system-ui,sans-serif;color:#1f3864}a{color:#1f3864}</style>
+</head>
+<body>
+<p id="m">Opening Claude.</p>
+<script>
+{
+  const m = document.getElementById("m");
+  const id = location.hash.slice(1);
+  const log = [];
+  const note = (e) => { log.push(e); document.title = "OC " + log.join(" "); };
+  if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) {
+    const url = "claude://claude.ai/chat/" + id;
+    m.textContent = "Opening Claude. If nothing happens, ";
+    const a = document.createElement("a");
+    a.href = url; a.textContent = "click here";
+    m.append(a, ".");
+    window.addEventListener("blur", () => note("blur"));
+    window.addEventListener("focus", () => note("focus"));
+    document.addEventListener("visibilitychange", () => note("vis-" + document.visibilityState));
+    note("start");
+    location.href = url;
+  } else {
+    m.textContent = "Nothing to open.";
+  }
+}
+</script>
+</body>
+</html>
