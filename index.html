@@ -13,18 +13,21 @@
 {
   const m = document.getElementById("m");
   const id = location.hash.slice(1);
-  const log = [];
-  const note = (e) => { log.push(e); document.title = "OC " + log.join(" "); };
   if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) {
     const url = "claude://claude.ai/chat/" + id;
     m.textContent = "Opening Claude. If nothing happens, ";
     const a = document.createElement("a");
     a.href = url; a.textContent = "click here";
     m.append(a, ".");
-    window.addEventListener("blur", () => note("blur"));
-    window.addEventListener("focus", () => note("focus"));
-    document.addEventListener("visibilitychange", () => note("vis-" + document.visibilityState));
-    note("start");
+    // Chrome's "Open Claude?" prompt and the app itself both take focus away.
+    // Close this tab the next time it gets focus back: the hand-off is done by then.
+    let left = false;
+    window.addEventListener("blur", () => { left = true; });
+    window.addEventListener("focus", () => {
+      if (!left) return;
+      m.textContent = "Opened in Claude. You can close this tab.";
+      window.close();
+    });
     location.href = url;
   } else {
     m.textContent = "Nothing to open.";
