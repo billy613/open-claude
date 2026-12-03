@@ -1,4 +1,5 @@
-// Handler for tne-mail: links (Windows), used by mail.html on billy613.github.io/open-claude.
+// Handler for tne-mail: links (Windows), used by mail.html on billy613.github.io/open-claude,
+// and for Apple-style message://%3C{Message-ID}%3E links clicked in Outlook on Windows.
 // tne-mail:{Outlook EntryID hex}?m={URL-encoded Internet Message-ID without < >}
 // Minimizes the Chrome window showing the "Opening email" bounce tab, then opens the
 // item in classic Outlook. If the EntryID no longer resolves (the email was filed after
@@ -31,6 +32,14 @@ static class OpenMail
     static int Main(string[] args)
     {
         if (args.Length < 1) return 1;
+        // Apple-style message://%3C{Message-ID}%3E links (the same link opens Mail on the iPhone).
+        Match ml = Regex.Match(args[0].Trim(), @"^message:(?://)?(.{3,400})$", RegexOptions.IgnoreCase);
+        if (ml.Success)
+        {
+            string id = Uri.UnescapeDataString(ml.Groups[1].Value).Trim().TrimEnd('/').Trim('<', '>');
+            if (!Regex.IsMatch(id, @"^[A-Za-z0-9.!#$%&*+/=?^_`{|}~@-]{3,300}$")) return 2;
+            return Open(null, id);
+        }
         Match m = Regex.Match(args[0].Trim(),
             @"^tne-mail:(?://)?([0-9A-Fa-f]{40,400})?/?(?:\?m=([^&\s]{1,400}))?$");
         if (!m.Success || m.Groups[1].Value.Length % 2 != 0) return 2;
@@ -43,7 +52,11 @@ static class OpenMail
             if (Regex.IsMatch(raw, @"^[A-Za-z0-9.!#$%&*+/=?^_`{|}~@-]{3,300}$")) msgId = raw;
         }
         if (entryId == null && msgId == null) return 2;
+        return Open(entryId, msgId);
+    }
 
+    static int Open(string entryId, string msgId)
+    {
         // Hide the bounce tab's window first, so the page sees it is hidden and closes itself.
         EnumWindows(delegate (IntPtr h, IntPtr l)
         {

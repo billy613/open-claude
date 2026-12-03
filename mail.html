@@ -12,12 +12,13 @@
 <p id="m">Opening email.</p>
 <script>
 {
-  // Link: mail.html#r={Graph REST message id}&m={Internet Message-ID without < >}
+  // Link: mail.html#r={Graph REST message id}&m={Internet Message-ID without < >}[&d=1 for a draft]
   // Everything is in the hash, so nothing reaches a server. This page holds no data.
   const p = document.getElementById("m");
   const q = new URLSearchParams(location.hash.slice(1));
   const r = q.get("r") || "";
   const mid = q.get("m") || "";
+  const draft = q.get("d") === "1"; // Apple Mail cannot open a draft by Message-ID
   const okR = /^[A-Za-z0-9+/_=-]{60,400}$/.test(r);
   const okM = /^[A-Za-z0-9.!#$%&*+/=?^_`{|}~@-]{3,300}$/.test(mid);
   const owa = okR ? "https://outlook.office365.com/owa/?ItemID=" + encodeURIComponent(r) +
@@ -49,6 +50,8 @@
 
   if (!okR && !okM) {
     show("Nothing to open.");
+  } else if (ios && draft && owa) {
+    location.replace(owa);
   } else if (ios && okM) {
     // Apple Mail opens a message by its Message-ID.
     show("Opening in Mail. If nothing happens,", owa, "open it in the browser");
