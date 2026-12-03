@@ -53,10 +53,16 @@
   } else if (ios && draft && owa) {
     location.replace(owa);
   } else if (ios && okM) {
-    // Apple Mail opens a message by its Message-ID.
-    show("Opening in Mail. If nothing happens,", owa, "open it in the browser");
+    // Apple Mail opens a message by its Message-ID. No automatic web fallback on iPhone: Safari's
+    // "Open in Mail?" prompt keeps this page visible, so a timer opened Outlook on the web as well
+    // (Billy, 3-Dec-2026: no extra tabs). The web link stays on the page for the rare miss.
+    show("Opening in Mail. If it does not open,", owa, "open it in the browser");
+    let gone = false;
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) { gone = true; return; }
+      if (gone) { p.textContent = "Opened in Mail. You can close this tab."; try { window.close(); } catch (e) {} }
+    });
     location.href = "message://%3C" + encodeURIComponent(mid) + "%3E";
-    setTimeout(() => { if (!document.hidden && owa) location.href = owa; }, 2500);
   } else if (win && ((okR && entryId()) || okM)) {
     // EntryID when the id decodes to one; the helper also finds the item by Message-ID
     // (the EntryID goes stale once an email is filed into another folder).
