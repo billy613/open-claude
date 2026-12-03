@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>Opening email</title>
+<style>body{margin:48px 24px;font:17px/1.5 system-ui,sans-serif;color:#1f3864}a{color:#1f3864}</style>
+</head>
+<body>
+<p id="m">Opening email.</p>
+<script>
+{
+  // Link: mail.html#r={Graph REST message id}&m={Internet Message-ID without < >}
+  // Everything is in the hash, so nothing reaches a server. This page holds no data.
+  const p = document.getElementById("m");
+  const q = new URLSearchParams(location.hash.slice(1));
+  const r = q.get("r") || "";
+  const mid = q.get("m") || "";
+  const okR = /^[A-Za-z0-9+/_=-]{60,400}$/.test(r);
+  const okM = /^[A-Za-z0-9.!#$%&*+/=?^_`{|}~@-]{3,300}$/.test(mid);
+  const owa = okR ? "https://outlook.office365.com/owa/?ItemID=" + encodeURIComponent(r) +
+                    "&exvsurl=1&viewmodel=ReadMessageItem" : "";
+
+  const show = (text, href, label) => {
+    p.textContent = text;
+    if (href) { const a = document.createElement("a"); a.href = href; a.textContent = label; p.append(" ", a, "."); }
+  };
+
+  // Outlook EntryID = the bytes after the 0x46 0x00 length marker in the decoded REST id.
+  const entryId = () => {
+    try {
+      const b = atob(r.replace(/-/g, "/").replace(/_/g, "+"));
+      for (let i = 0; i + 2 + 70 <= b.length; i++) {
+        if (b.charCodeAt(i) === 0x46 && b.charCodeAt(i + 1) === 0 && b.length - (i + 2) === 70) {
+          let h = "";
+          for (let j = i + 2; j < b.length; j++) h += b.charCodeAt(j).toString(16).padStart(2, "0");
+          return h.toUpperCase();
+        }
+      }
+    } catch (e) {}
+    return "";
+  };
+
+  const ua = navigator.userAgent;
+  const ios = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const win = /Windows/.test(ua);
+
+  if (!okR && !okM) {
+    show("Nothing to open.");
+  } else if (ios && okM) {
+    // Apple Mail opens a message by its Message-ID.
+    show("Opening in Mail. If nothing happens,", owa, "open it in the browser");
+    location.href = "message://%3C" + encodeURIComponent(mid) + "%3E";
+    setTimeout(() => { if (!document.hidden && owa) location.href = owa; }, 2500);
+  } else if (win && okR && entryId()) {
+    const url = "tne-mail:" + entryId() + (okM ? "?m=" + encodeURIComponent(mid) : "");
+    show("Opening in Outlook. If nothing happens,", owa, "open it in the browser");
+    const done = () => { p.textContent = "Opened in Outlook. You can close this tab."; window.close(); };
+    // The helper minimizes this window, which hides the page: close the tab then.
+    // Chrome's one-time "Open TNE Mail link?" prompt takes focus, so also close on refocus.
+    let left = false;
+    document.addEventListener("visibilitychange", () => { if (document.hidden) done(); });
+    window.addEventListener("blur", () => { left = true; });
+    window.addEventListener("focus", () => { if (left) done(); });
+    location.href = url;
+    // No helper on this computer: nothing took focus, so use Outlook on the web.
+    setTimeout(() => { if (!left && !document.hidden && owa) location.href = owa; }, 1500);
+  } else if (owa) {
+    location.replace(owa);
+  } else {
+    show("This email can only be opened in the Mail app on your phone.");
+  }
+}
+</script>
+</body>
+</html>

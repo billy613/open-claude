@@ -1,0 +1,99 @@
+// Handler for tne-mail: links (Windows), used by mail.html on billy613.github.io/open-claude.
+// tne-mail:{Outlook EntryID hex}?m={URL-encoded Internet Message-ID without < >}
+// Minimizes the Chrome window showing the "Opening email" bounce tab, then opens the
+// item in classic Outlook. If the EntryID no longer resolves (the email was filed after
+// the link was made), it finds the item by its Message-ID across the mailbox instead.
+// Build: csc /target:winexe /r:Microsoft.CSharp.dll /r:System.Core.dll /out:OpenMail.exe OpenMail.cs
+using System;
+using System.Reflection;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Text.RegularExpressions;
+
+[assembly: AssemblyTitle("TNE Mail link")]
+[assembly: AssemblyProduct("TNE Mail link")]
+[assembly: AssemblyDescription("Opens an email or draft from a TNE summary email in classic Outlook")]
+[assembly: AssemblyVersion("1.0.0.0")]
+
+static class OpenMail
+{
+    delegate bool EnumProc(IntPtr h, IntPtr l);
+    [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc cb, IntPtr l);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder s, int n);
+    [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+    [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int cmd);
+    [DllImport("user32.dll")] static extern bool AllowSetForegroundWindow(int pid);
+
+    const string PR_INTERNET_MESSAGE_ID = "http://schemas.microsoft.com/mapi/proptag/0x1035001F";
+
+    [STAThread]
+    static int Main(string[] args)
+    {
+        if (args.Length < 1) return 1;
+        Match m = Regex.Match(args[0].Trim(),
+            @"^tne-mail:(?://)?([0-9A-Fa-f]{40,400})/?(?:\?m=([^&\s]{1,400}))?$");
+        if (!m.Success || m.Groups[1].Value.Length % 2 != 0) return 2;
+        string entryId = m.Groups[1].Value.ToUpperInvariant();
+        string msgId = null;
+        if (m.Groups[2].Success)
+        {
+            string raw = Uri.UnescapeDataString(m.Groups[2].Value);
+            // Message-ID charset only: no quotes, spaces or angle brackets (it goes into a filter).
+            if (Regex.IsMatch(raw, @"^[A-Za-z0-9.!#$%&*+/=?^_`{|}~@-]{3,300}$")) msgId = raw;
+        }
+
+        // Hide the bounce tab's window first, so the page sees it is hidden and closes itself.
+        EnumWindows(delegate (IntPtr h, IntPtr l)
+        {
+            if (!IsWindowVisible(h)) return true;
+            StringBuilder cls = new StringBuilder(64); GetClassName(h, cls, 64);
+            if (cls.ToString() != "Chrome_WidgetWin_1") return true;
+            StringBuilder title = new StringBuilder(256); GetWindowText(h, title, 256);
+            if (title.ToString().StartsWith("Opening email")) ShowWindow(h, 6); // SW_MINIMIZE
+            return true;
+        }, IntPtr.Zero);
+
+        AllowSetForegroundWindow(-1);
+        dynamic app;
+        try { app = Marshal.GetActiveObject("Outlook.Application"); }
+        catch { app = Activator.CreateInstance(Type.GetTypeFromProgID("Outlook.Application")); }
+        dynamic ns = app.GetNamespace("MAPI");
+
+        dynamic item = null;
+        try { item = ns.GetItemFromID(entryId); } catch { item = null; }
+        if (item == null && msgId != null)
+        {
+            string filter = "@SQL=\"" + PR_INTERNET_MESSAGE_ID + "\" = '<" + msgId + ">'";
+            try { item = Find(ns.DefaultStore.GetRootFolder(), filter, 0); } catch { item = null; }
+        }
+        if (item == null) return 3;
+
+        item.Display();
+        try { item.GetInspector.Activate(); } catch { }
+        return 0;
+    }
+
+    // Depth-first search of mail folders for the first item matching the filter.
+    static dynamic Find(dynamic folder, string filter, int depth)
+    {
+        if (depth > 8) return null;
+        try
+        {
+            if ((int)folder.DefaultItemType == 0) // olMailItem
+            {
+                dynamic hit = folder.Items.Restrict(filter);
+                if (hit.Count > 0) return hit.Item(1);
+            }
+        }
+        catch { }
+        dynamic subs = folder.Folders;
+        int n = subs.Count;
+        for (int i = 1; i <= n; i++)
+        {
+            dynamic found = Find(subs.Item(i), filter, depth + 1);
+            if (found != null) return found;
+        }
+        return null;
+    }
+}
