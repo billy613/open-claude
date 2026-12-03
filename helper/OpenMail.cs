@@ -25,6 +25,7 @@ static class OpenMail
     [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
     [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int cmd);
     [DllImport("user32.dll")] static extern bool AllowSetForegroundWindow(int pid);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int MessageBoxW(IntPtr h, string text, string caption, uint type);
 
     const string PR_INTERNET_MESSAGE_ID = "http://schemas.microsoft.com/mapi/proptag/0x1035001F";
 
@@ -81,7 +82,14 @@ static class OpenMail
             string filter = "@SQL=\"" + PR_INTERNET_MESSAGE_ID + "\" = '<" + msgId + ">'";
             try { item = Find(ns.DefaultStore.GetRootFolder(), filter, 0); } catch { item = null; }
         }
-        if (item == null) return 3;
+        if (item == null)
+        {
+            // Say so instead of doing nothing (Billy, 3-Dec-2026: "nothing happens" on a draft already sent).
+            MessageBoxW(IntPtr.Zero,
+                "That email or draft isn't in Outlook any more. It may have been sent, deleted or filed.",
+                "TNE Mail link", 0x40 /* MB_ICONINFORMATION */ | 0x40000 /* MB_TOPMOST */);
+            return 3;
+        }
 
         item.Display();
         try { item.GetInspector.Activate(); } catch { }
