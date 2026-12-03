@@ -54,8 +54,10 @@
     show("Opening in Mail. If nothing happens,", owa, "open it in the browser");
     location.href = "message://%3C" + encodeURIComponent(mid) + "%3E";
     setTimeout(() => { if (!document.hidden && owa) location.href = owa; }, 2500);
-  } else if (win && okR && entryId()) {
-    const url = "tne-mail:" + entryId() + (okM ? "?m=" + encodeURIComponent(mid) : "");
+  } else if (win && ((okR && entryId()) || okM)) {
+    // EntryID when the id decodes to one; the helper also finds the item by Message-ID
+    // (the EntryID goes stale once an email is filed into another folder).
+    const url = "tne-mail:" + (okR ? entryId() : "") + (okM ? "?m=" + encodeURIComponent(mid) : "");
     show("Opening in Outlook. If nothing happens,", owa, "open it in the browser");
     const done = () => { p.textContent = "Opened in Outlook. You can close this tab."; window.close(); };
     // The helper minimizes this window, which hides the page: close the tab then.

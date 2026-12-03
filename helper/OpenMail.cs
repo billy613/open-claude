@@ -32,9 +32,9 @@ static class OpenMail
     {
         if (args.Length < 1) return 1;
         Match m = Regex.Match(args[0].Trim(),
-            @"^tne-mail:(?://)?([0-9A-Fa-f]{40,400})/?(?:\?m=([^&\s]{1,400}))?$");
+            @"^tne-mail:(?://)?([0-9A-Fa-f]{40,400})?/?(?:\?m=([^&\s]{1,400}))?$");
         if (!m.Success || m.Groups[1].Value.Length % 2 != 0) return 2;
-        string entryId = m.Groups[1].Value.ToUpperInvariant();
+        string entryId = m.Groups[1].Success ? m.Groups[1].Value.ToUpperInvariant() : null;
         string msgId = null;
         if (m.Groups[2].Success)
         {
@@ -42,6 +42,7 @@ static class OpenMail
             // Message-ID charset only: no quotes, spaces or angle brackets (it goes into a filter).
             if (Regex.IsMatch(raw, @"^[A-Za-z0-9.!#$%&*+/=?^_`{|}~@-]{3,300}$")) msgId = raw;
         }
+        if (entryId == null && msgId == null) return 2;
 
         // Hide the bounce tab's window first, so the page sees it is hidden and closes itself.
         EnumWindows(delegate (IntPtr h, IntPtr l)
@@ -61,7 +62,7 @@ static class OpenMail
         dynamic ns = app.GetNamespace("MAPI");
 
         dynamic item = null;
-        try { item = ns.GetItemFromID(entryId); } catch { item = null; }
+        if (entryId != null) { try { item = ns.GetItemFromID(entryId); } catch { item = null; } }
         if (item == null && msgId != null)
         {
             string filter = "@SQL=\"" + PR_INTERNET_MESSAGE_ID + "\" = '<" + msgId + ">'";
